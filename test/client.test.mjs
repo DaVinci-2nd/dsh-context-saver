@@ -195,9 +195,17 @@ const collect = (node, visit) => {
   collect(node.children ?? [], visit)
 }
 
+// The current client gives every mounted slot a `useDocumentPortal` hook. Its
+// returned component renders children on document.body; this stand-in marks
+// that boundary so the test can prove the overlays went through it.
+function DocumentPortalStub(props) {
+  return React.createElement('div', { 'data-document-portal': 'true' }, ...props.children)
+}
+const useDocumentPortal = () => DocumentPortalStub
+
 function paint() {
   cursor = 0
-  return render(registration.component({ t, sessionId: 'session-test' }))
+  return render(registration.component({ t, sessionId: 'session-test', useDocumentPortal }))
 }
 
 let tree = paint()
@@ -233,6 +241,19 @@ tree = paint()
 
 assert.equal(triggerOf(tree).props['aria-expanded'], 'true')
 const checkedCount = count(tree, (item) => item.props?.role === 'switch')
+
+// The docked composer is a stacking container in the current client: the panel
+// and the warning dialog must go through the renderer's document portal rather
+// than sit inside the composer row.
+const portalNode = (() => {
+  let found = null
+  collect(tree, (item) => {
+    if (found === null && item.props?.['data-document-portal'] === 'true') found = item
+  })
+  return found
+})()
+assert.ok(portalNode !== null, 'overlays must render through useDocumentPortal')
+assert.equal(count(portalNode, (item) => item.props?.role === 'dialog'), 1, 'the panel lives in the portal')
 assert.equal(checkedCount, 5, 'master, thinking, repeats, terminal, middle')
 
 let texts = []

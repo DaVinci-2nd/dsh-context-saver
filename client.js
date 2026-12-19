@@ -18,48 +18,48 @@ window.__ModuleLoader__.load({
 
     const zh = {
       title: '上下文节省',
-      hint: '只改动发送给模型的内容，本地记录完整保留',
+      hint: '仅影响发送，本地不变',
       master: '总开关',
-      masterHint: '关闭后按原样发送上下文',
+      masterHint: '关闭后原样发送',
       think: '剔除思考内容',
-      thinkHint: '保留 think 块结构，清空其中内容',
+      thinkHint: '保留首尾回合，清空其余思考',
       dedupe: '剔除重复获取的内容',
-      dedupeHint: '内容完全相同的文件 / 网页读取只保留第一次',
+      dedupeHint: '相同读取只保留第一次',
       terminal: '剔除终端运行的输入和过程',
-      terminalHint: '只保留终端输出，去掉模型的输入参数',
+      terminalHint: '只保留终端输出',
       middle: '剔除上下文中部',
-      middleHint: '开头与结尾保留范围之外的回合，结构保留、内容清空',
+      middleHint: '清空首尾保留之外的回合',
       keepHead: '保留开头回合数',
       keepTail: '保留结尾回合数',
-      warningTitle: '确认开启「剔除上下文中部」？',
+      warningTitle: '确认开启剔除上下文中部？',
       warningBody: '剔除上下文中部可能会导致长上下文中间的重要内容在发送过程中缺失！',
       warningConfirm: '仍然开启',
       warningCancel: '取消',
       close: '关闭',
-      footer: '设置保存在本机，对所有会话生效',
+      footer: '本机保存，所有会话生效',
     }
 
     const en = {
       title: 'Context Saver',
-      hint: 'Only the request changes; the local transcript stays complete',
+      hint: 'Send-time only; local log unchanged',
       master: 'Master switch',
-      masterHint: 'Turned off, the request is sent unchanged',
+      masterHint: 'Off: send unchanged',
       think: 'Strip thinking content',
-      thinkHint: 'Keeps each think block and empties its text',
+      thinkHint: 'Keep first and last turns; empty the rest',
       dedupe: 'Strip repeated reads',
-      dedupeHint: 'Identical file and page reads keep only the first copy',
+      dedupeHint: 'Keep only the first identical read',
       terminal: 'Strip terminal inputs and process',
-      terminalHint: 'Keeps the terminal output, drops the model-supplied arguments',
+      terminalHint: 'Keep terminal output only',
       middle: 'Strip the middle of the context',
-      middleHint: 'Turns outside the head and tail windows keep their structure, empty',
+      middleHint: 'Empty turns outside the head and tail windows',
       keepHead: 'Leading turns kept',
       keepTail: 'Trailing turns kept',
-      warningTitle: 'Enable stripping the middle of the context?',
+      warningTitle: 'Enable middle stripping?',
       warningBody: 'Stripping the middle of the context can remove important content from the middle of a long conversation while it is being sent!',
       warningConfirm: 'Enable anyway',
       warningCancel: 'Cancel',
       close: 'Close',
-      footer: 'Stored on this machine; applies to every session',
+      footer: 'Stored locally; applies to all sessions',
     }
 
     const FALLBACK = {
@@ -361,6 +361,11 @@ window.__ModuleLoader__.load({
 
     function SaverControl(props) {
       const t = props.t
+      // The composer is a docked stacking container in the current client, so a
+      // fixed-position panel rendered inside it would be clipped or offset.
+      // The renderer's portal hook mounts the overlays on document.body instead.
+      const useDocumentPortal = props.useDocumentPortal
+      const DocumentPortal = typeof useDocumentPortal === 'function' ? useDocumentPortal() : null
       const settingsState = React.useState(null)
       const settings = settingsState[0]
       const setSettings = settingsState[1]
@@ -609,33 +614,35 @@ window.__ModuleLoader__.load({
           style: BUTTON_PRIMARY,
         }, t('warningConfirm')))))
 
-      return h('span', { style: { display: 'inline-flex', position: 'relative' } },
-        h('button', {
-          ref: triggerRef,
-          type: 'button',
-          'aria-haspopup': 'dialog',
-          'aria-expanded': open ? 'true' : 'false',
-          title: t('title'),
-          onClick: () => {
-            if (open) {
-              setOpen(false)
-              setConfirming(false)
-              return
-            }
-            openPanel()
-          },
-          onMouseEnter: () => setHover(true),
-          onMouseLeave: () => setHover(false),
-          style: Object.assign({}, TRIGGER, {
-            color: master ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-label-secondary)',
-            background: open || hover ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
-            borderColor: open ? 'var(--dsw-alias-border-l1)' : 'transparent',
-          }),
+      const trigger = h('button', {
+        ref: triggerRef,
+        type: 'button',
+        'aria-haspopup': 'dialog',
+        'aria-expanded': open ? 'true' : 'false',
+        title: t('title'),
+        onClick: () => {
+          if (open) {
+            setOpen(false)
+            setConfirming(false)
+            return
+          }
+          openPanel()
         },
-        h(Icon),
-        h('span', null, t('title'))),
-        panel,
-        dialog)
+        onMouseEnter: () => setHover(true),
+        onMouseLeave: () => setHover(false),
+        style: Object.assign({}, TRIGGER, {
+          color: master ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-label-secondary)',
+          background: open || hover ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
+          borderColor: open ? 'var(--dsw-alias-border-l1)' : 'transparent',
+        }),
+      },
+      h(Icon),
+      h('span', null, t('title')))
+
+      return h('span', { style: { display: 'inline-flex', position: 'relative' } },
+        trigger,
+        DocumentPortal === null ? panel : h(DocumentPortal, null, panel, dialog),
+        DocumentPortal === null ? dialog : null)
     }
 
     const inject = ['slots', 'locale']

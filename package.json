@@ -1,6 +1,6 @@
 {
   "name": "dsh-context-saver",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Trims reasoning, duplicate reads, terminal inputs, and middle turns from the request a DSH agent sends to the model, while the local session keeps the full log.",
   "type": "module",
   "main": "index.js",
@@ -35,7 +35,7 @@
   "author": "DaVinci-2nd",
   "license": "MIT",
   "engines": {
-    "dsh": ">=0.2.0-0 <0.3.0-0"
+    "dsh": "^0.3.0-rc.4"
   },
   "repository": {
     "type": "git",

@@ -10,9 +10,10 @@
  * - `tool-call` blocks are never dropped, only their `arguments` are emptied,
  *   because the adapter rejects a `tool_result` without a matching `tool_use`
  *   and rejects an unanswered `tool_use`.
- * - `reasoning` blocks are never dropped, only their `text` is emptied, so the
- *   block count still matches the stored native replay metadata and the
- *   provider keeps receiving an ordinary `thinking` block.
+ * - `reasoning` blocks are never dropped: the first and the last turn keep
+ *   their text verbatim, the turns between them keep the block with its `text`
+ *   emptied. Keeping the block count equal to the stored native replay
+ *   metadata lets the provider keep receiving its signatures.
  * - `tool` messages are never dropped, only their content is emptied, so the
  *   pairing above still holds.
  */
@@ -88,16 +89,42 @@ function toolNamesOf(messages) {
 }
 
 /**
- * Keep each `reasoning` block and its position, but empty its text. Local
- * history and the chat UI keep the full thinking; the model receives the same
- * block skeleton with nothing inside.
+ * Indices where each turn starts. One turn is one `user` message plus every
+ * model message after it up to the next `user` message, so a turn may span
+ * several assistant messages and tool round trips.
+ *
+ * @param {readonly any[]} messages
+ * @returns {number[]}
+ */
+function turnStarts(messages) {
+  const starts = []
+  for (let index = 0; index < messages.length; index += 1) {
+    if (messages[index]?.role === 'user') starts.push(index)
+  }
+  return starts
+}
+
+/**
+ * Keep each `reasoning` block and its position, but empty its text — except in
+ * the first and the last turn, whose thinking is kept verbatim. Local history
+ * and the chat UI keep the full thinking either way; the model receives the
+ * same block skeleton, empty for the turns in between.
+ *
+ * A conversation of at most two turns has nothing between its ends, and is
+ * returned unchanged. Without any `user` message there is no turn to keep,
+ * so the list is returned unchanged as well.
  *
  * @param {readonly any[]} messages
  * @returns {readonly any[]}
  */
 export function stripReasoningText(messages) {
+  const starts = turnStarts(messages)
+  if (starts.length <= 2) return messages
+  const firstTurnEnd = starts[1]
+  const lastTurnStart = starts[starts.length - 1]
   let changed = false
-  const next = messages.map((message) => {
+  const next = messages.map((message, index) => {
+    if (index < firstTurnEnd || index >= lastTurnStart) return message
     if (!isBlock(message) || !Array.isArray(message.content)) return message
     let touched = false
     const content = message.content.map((block) => {
@@ -213,10 +240,7 @@ function emptyMessage(message) {
  * @returns {readonly any[]}
  */
 export function stripMiddleTurns(messages, keepHead, keepTail) {
-  const starts = []
-  for (let index = 0; index < messages.length; index += 1) {
-    if (messages[index]?.role === 'user') starts.push(index)
-  }
+  const starts = turnStarts(messages)
   const count = starts.length
   const head = Math.min(MAX_TURNS, Math.max(1, Math.trunc(Number(keepHead)) || 0))
   const tail = Math.min(MAX_TURNS, Math.max(1, Math.trunc(Number(keepTail)) || 0))

@@ -103,6 +103,10 @@ export function apply(ctx) {
     scope.effect(() => scope.webServer.register({
       kind: 'exact',
       path: ROUTE,
+      // The page calls this same-origin with its session cookie. The current
+      // web server requires authentication by default; stating it explicitly
+      // keeps that requirement clear on both GET and POST.
+      auth: 'required',
       handler: async (request, response) => {
         try {
           if (request.method === 'GET') {

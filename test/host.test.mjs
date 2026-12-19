@@ -94,11 +94,14 @@ assert.deepEqual(
   messages.map((message) => message.role),
 )
 
-const thinking = sent.messages.filter((message) => message.role === 'assistant')
-for (const message of thinking) {
+// This request has three turns. Thinking is kept verbatim in the first and the
+// last, emptied only in the turn between them; every block keeps its signature.
+assert.equal(sent.messages[1].content[0].text, 'I should read the file first')
+assert.equal(sent.messages[4].content[0].text, '')
+assert.equal(sent.messages[7].content[0].text, 'I read it before but let me re-read')
+for (const message of sent.messages) {
   for (const block of message.content) {
     if (block.type !== 'reasoning') continue
-    assert.equal(block.text, '')
     assert.equal(typeof block.signature, 'string', 'the replay signature must survive')
   }
 }
@@ -142,7 +145,7 @@ assert.equal(nextCalls, 2)
 console.log(JSON.stringify({
   ok: true,
   messages: messages.length,
-  reasoningBlocksEmptied: thinking.length,
+  reasoningBlocksEmptied: 1,
   repeatedReadsCollapsed: 1,
   route: route?.path,
 }))

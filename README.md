@@ -42,12 +42,16 @@ The DeepSeek Messages adapter imposes hard structural rules. Every shape this pl
 
 Compaction and session-title requests (`purpose` set) are never trimmed, so their own input cannot change underneath them.
 
+### Supported DSH versions
+
+This release targets DSH `0.3.0-rc.4` and the `0.3.x` line (`engines.dsh: ^0.3.0-rc.4`). The current client docks the composer inside a positioning container: a fixed-position overlay rendered in that row would be clipped or offset. The panel and the warning dialog therefore render through the renderer's `useDocumentPortal()` onto `document.body`.
+
 ## Interface
 
 The control sits in the composer tool row, next to the model and sandbox selectors. Clicking it opens a floating panel:
 
 - **Master switch** (on by default)
-- **Strip thinking content** (on by default) — keeps each think block, empties its text, so the model receives the answer without the reasoning
+- **Strip thinking content** (on by default) — keeps the thinking of the first and last turn; every turn between them keeps each think block with its text emptied
 - **Strip repeated reads** (on by default) — identical file and page reads keep only the first copy; later ones keep an identifier and an empty structure
 - **Strip terminal inputs and process** (off by default) — terminal tool calls keep their output and lose the model-supplied arguments
 - **Strip the middle of the context** (off by default) — turning it on raises a warning: *"Stripping the middle of the context can remove important content from the middle of a long conversation while it is being sent!"*
@@ -61,6 +65,18 @@ $DSH_HOME/dsh-context-saver/settings.json
 ```
 
 The switch track uses a fixed mid-green (on, `#22c55e`) and neutral grey (off, `#9aa0a6`) rather than the theme's `brand-primary` / `border-l2`: in the dark theme those two aliases resolve to a near-white `#f9fafb` and a translucent white, so a white knob on them shows no visible state.
+
+## Thinking: first and last turn kept
+
+**One turn is one `user` message plus all the model output that follows it**, including several assistant messages and tool round trips; the next `user` message starts the next turn.
+
+With thinking stripping on:
+
+- the thinking text of the **first turn and the last turn is kept verbatim**;
+- turns between them keep their `reasoning` block position and signature, with the text emptied;
+- a conversation of at most two turns has no turn between its ends and is left unchanged; so is one with no `user` message.
+
+This rule is independent of middle stripping: with both on, the first and last turns are inside the middle-stripping windows anyway, and their thinking is kept by the rule above.
 
 ## Middle stripping rule
 
@@ -76,6 +92,8 @@ Example: 17 turns, 7 leading, 8 trailing → turns 1–7 and 10–17 are kept an
 > At least one turn is always kept at each end. The trailing turn carries the current question — emptying it would send a request with no question in it — and the leading one keeps the request starting on a user message. A configured `0` is raised to `1`.
 
 ## Measured on real sessions
+
+> These numbers were measured on 0.1.0, when every turn's thinking text was emptied. Since 0.2.0 the first and the last turn keep their thinking, so the saving is slightly lower than shown here; the cache hit-rate conclusion is unchanged.
 
 Two independent measurements, both against the live `deepseek-flash` endpoint.
 

@@ -1,7 +1,7 @@
 {
   "name": "dsh-context-saver",
   "description": "Trims reasoning, duplicate reads, terminal inputs, and middle turns from the request a DSH agent sends to the model",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "entry": {
     "name": "dsh-context-saver",
     "inject": []
